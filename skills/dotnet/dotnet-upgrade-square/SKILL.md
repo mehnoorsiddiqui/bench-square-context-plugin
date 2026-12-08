@@ -14,6 +14,7 @@ Do the steps in order. Do not use `dotnet-integrate-square`, `square-planner` or
 - Never run the script's steps yourself or write your own diff. Run the script.
 - Never decide from memory which SDK types your code uses. The script decides.
 - Never skip a file because it is short. A one-line attribute change breaks code.
+- Never take silence in a doc as a fact about the code. If the source shows a cursor, a limit or a flag, the source wins.
 
 ## 1. Run the diff script
 
@@ -26,13 +27,13 @@ git -c "alias.sdk-upgrade-diff=! bash '<skill-dir>/scripts/sdk-upgrade-diff.sh'"
 - `<skill-dir>`: the folder that holds this SKILL.md.
 - `<new-tag>`: the version you upgrade to.
 - `<project>`: the folder of the code you upgrade. Add one more `--project` for each other folder that uses the SDK, including the test project.
-- `<out>`: a new folder in the system temp directory, outside the project.
+- `<out>`: a new folder in the system temp directory, outside the project. Keep the same `<out>` every time you run the line again.
 
 Rules for this line:
 
 - Copy it as written. It works from PowerShell, cmd, bash and zsh.
 - Do not replace it with plain `bash` (on Windows that can start WSL).
-- Keep the space after `!`.
+- Keep the space after `!`. Without it, an interactive bash or zsh reads `!bash` as a history expansion.
 - Do not clone the SDK yourself. The script clones it.
 - If the script stops with an error, fix the one thing the error names (a tag, a path, the git version) and run the same line again. If it cannot find the old version in the `.csproj`, replace `--package ApimaticBench.Square` with `--old <old-tag>`.
 
@@ -50,7 +51,7 @@ Read each of the five files to its last line, in parts if it is long.
 
 Then do these checks:
 
-- **2a. `used-files.txt`.** If your code uses an SDK file that is missing (for example through a helper), add its path on its own line, with a `# reason` line above it. Never delete a line. Run step 1 again.
+- **2a. `used-files.txt`.** If your code uses an SDK file that is missing (for example through a helper), add its path on its own line, with a `# reason` line above it. Never delete a line. Run the step 1 line again with the same `<out>`: it keeps your lines and rebuilds every other file.
 - **2b.** If `used-diff.txt` shows a member whose type file is not in `used-files.txt`, do 2a for it.
 - **2c. `removed-used.txt`.** If an entry says a type was renamed or moved, run the compare command it gives.
 - **2d. `limits-other.txt`.** For each file: if your code builds that record (also inside another request), do 2a for it. If not, write "not built" for it in the table in step 3.
@@ -107,6 +108,8 @@ For each row of the table where your code builds a value:
 - Check that every member that became required gets a value.
 - Check that every value fits the member's new type.
 
+The SDK never checks validation attributes. The provider refuses the request at runtime.
+
 If a value can break a rule, decide what the code does and report that decision.
 
 ### What comes back
@@ -150,7 +153,7 @@ For each entry in `removed-used.txt`, and anything else your code uses that is g
    - every operation of the controller that lost it, and of controllers that work on the same records, including new ones in `added.txt`. Read their doc comments. Check `removed.txt` for what went with it.
 
    Keep the command you searched with.
-3. **Replace.** If you find it, rewrite only the body of your method. The method, its signature, its callers and its tests stay. If several candidates fit, compare them. Prefer the one that gives the result in the same call and leaves the records in the same end state as before. Use a new member only to replace something removed.
+3. **Replace.** If you find it, rewrite only the body of your method. The method, its signature, its callers and its tests stay. If several candidates fit, compare them. Prefer the one that gives the result in the same call and leaves the records in the same end state as before. A candidate that needs later calls to finish, or leaves pending what the old code completed, changes the method's behaviour. Report which you picked and why. Use a new member only to replace something removed.
 4. **Nothing found.** Keep the method. Make it fail the same way your code already reports a provider failure. Report the lost behaviour and the search that found nothing. For a removed model member with no replacement, delete the code that sets it, and change a test only where it asserts that member.
 
 These are defects:
@@ -179,7 +182,7 @@ Write the summary with these headings. Claim a check only if you can name the co
 ## How I compared the versions
 ## Changes that still compile, and what I did about each
 ## Values that can now come back differently (example, result before, result after)
-## Replacements for removed members (what replaced it, where I found it)
+## Replacements for removed members (what replaced it, where I found it, why I picked it)
 ## Declarations or tests I removed, and why
 ## Behaviour the new version cannot keep
 ```
